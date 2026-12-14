@@ -8,6 +8,39 @@ import seaborn
 
 # Plots of single-cell data across groups, embeddings and positions (proportions, violins, embeddings, gene trends)
 
+def _category_colors(adata, key):
+    """Color of each category of an obs column, the same as scanpy uses in embeddings, so all plots of a key match.
+
+    adata: AnnData with key in adata.obs
+    key: categorical, string or boolean obs column
+    Returns a dict from category to color, covering all categories, including unused ones, so a category keeps its color
+    in subsets. The colors are those stored in adata.uns[f"{key}_colors"] if there is one per category, otherwise
+    scanpy's defaults: the matplotlib color cycle if it has enough colors, then default_20, default_28 and default_102,
+    and grey for more than 102 categories.
+    """
+    values = adata.obs[key]
+    if isinstance(values.dtype, pandas.CategoricalDtype):
+        categories = list(values.cat.categories)
+    else:
+        # scanpy turns string columns into categoricals with sorted categories before plotting
+        categories = sorted(values.dropna().unique())
+    n_categories = len(categories)
+    stored_colors = adata.uns.get(f"{key}_colors")
+    if stored_colors is not None and len(stored_colors) == n_categories:
+        return dict(zip(categories, stored_colors))
+    cycle_colors = matplotlib.rcParams["axes.prop_cycle"].by_key()["color"]
+    if len(cycle_colors) >= n_categories:
+        palette = cycle_colors
+    elif n_categories <= 20:
+        palette = scanpy.pl.palettes.default_20
+    elif n_categories <= 28:
+        palette = scanpy.pl.palettes.default_28
+    elif n_categories <= len(scanpy.pl.palettes.default_102):
+        palette = scanpy.pl.palettes.default_102
+    else:
+        palette = ["grey"] * n_categories
+    return dict(zip(categories, palette[:n_categories]))
+
 def compare_gene_counts(adatas, labels, gene_list, normalize=False, log_scale=False, return_figure=False):
     # filter the gene list to ensure all genes exist in all datasets
     valid_genes = [gene for gene in gene_list if all(gene in adata.var_names for adata in adatas)]
@@ -69,14 +102,8 @@ def plot_stacked_proportions(adata, groupby, color, normalize=True, sort_groups=
         proportions = proportions.loc[order]
         group_sizes = group_sizes.loc[order]
 
-    # reuse the colors scanpy stored for color so the bars match the UMAPs
-    categories = list(values.cat.categories)
-    uns_colors = adata.uns.get(f"{color}_colors")
-    if uns_colors is not None and len(uns_colors) == len(adata.obs[color].astype("category").cat.categories):
-        color_map = dict(zip(adata.obs[color].astype("category").cat.categories, uns_colors))
-    else:
-        palette = scanpy.pl.palettes.default_20 if len(categories) <= 20 else scanpy.pl.palettes.default_102
-        color_map = dict(zip(categories, palette))
+    # same colors as in the embeddings, so the bars match the UMAPs
+    color_map = _category_colors(adata, color)
 
     if figsize is None:
         figsize = (8, max(0.3 * len(proportions), 0.25 * len(proportions.columns)) + 1.5)
@@ -117,9 +144,7 @@ def plot_embedding(adata, basis, color, ncols=2, panel_size=(5, 5), shuffle=True
         # Set missing category colors on adata first, otherwise scanpy writes them to the view and copies the whole adata
         for key in keys:
             if key in adata.obs and isinstance(adata.obs[key].dtype, pandas.CategoricalDtype) and f"{key}_colors" not in adata.uns:
-                n_categories = adata.obs[key].cat.categories.size
-                palette = scanpy.pl.palettes.default_20 if n_categories <= 20 else scanpy.pl.palettes.default_28 if n_categories <= 28 else scanpy.pl.palettes.default_102
-                adata.uns[f"{key}_colors"] = palette[:n_categories]
+                adata.uns[f"{key}_colors"] = list(_category_colors(adata, key).values())
         adata = adata[numpy.random.default_rng(seed).permutation(adata.n_obs)]
     ncols = min(ncols, len(keys))
     nrows = int(numpy.ceil(len(keys) / ncols))
@@ -147,21 +172,13 @@ def plot_embedding(adata, basis, color, ncols=2, panel_size=(5, 5), shuffle=True
 
 def plot_violin(adata, key, groupby, ax=None, ylabel=None, xlabel="", rotation=45, figsize=(5, 5), **kwargs):
     # Violin plot of an obs column or gene per group, drawn with seaborn instead of scanpy.pl.violin.
-    # Groups keep their category order and their colors from adata.uns[f"{groupby}_colors"], and violins are centred on
+    # Groups keep their category order and the colors they have in the embeddings, and violins are centred on
     # their ticks: seaborn dodges hue within each x position when the hue column is categorical, even when hue is the
     # same as x, so dodge is turned off. Non-finite values (e.g. unreachable cells in dpt_pseudotime) are left out.
     data = scanpy.get.obs_df(adata, keys=[key, groupby])
     data = data[numpy.isfinite(data[key].to_numpy(dtype=float))]
-    if isinstance(adata.obs[groupby].dtype, pandas.CategoricalDtype):
-        all_groups = list(adata.obs[groupby].cat.categories)
-    else:
-        all_groups = sorted(adata.obs[groupby].unique())
-    order = [group for group in all_groups if group in set(data[groupby])]
-    colors = adata.uns.get(f"{groupby}_colors")
-    if colors is not None and len(colors) == len(all_groups):
-        palette = dict(zip(all_groups, colors))
-    else:
-        palette = dict(zip(order, seaborn.color_palette(n_colors=len(order))))
+    palette = _category_colors(adata, groupby)
+    order = [group for group in palette if group in set(data[groupby])]
     data[groupby] = data[groupby].astype(str)
     order = [str(group) for group in order]
     palette = {str(group): color for group, color in palette.items()}
@@ -169,7 +186,8 @@ def plot_violin(adata, key, groupby, ax=None, ylabel=None, xlabel="", rotation=4
     show = ax is None
     if ax is None:
         figure, ax = pyplot.subplots(figsize=figsize)
-    violin_kwargs = dict(cut=0, inner="quartile", density_norm="width")
+    # seaborn desaturates fill colors to 75% by default, which would make the groups paler than in the embeddings
+    violin_kwargs = dict(cut=0, inner="quartile", density_norm="width", saturation=1)
     violin_kwargs.update(kwargs)
     seaborn.violinplot(data=data, x=groupby, y=key, hue=groupby, order=order, hue_order=order, palette=palette,
                        dodge=False, legend=False, ax=ax, **violin_kwargs)
