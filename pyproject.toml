@@ -1,0 +1,10 @@
+[project]
+name = "single_cell_plots"
+version = "0.1.0"
+description = "Plotting functions for single-cell data (QC plots, proportions, embeddings, gene trends)"
+requires-python = ">=3.12"
+dependencies = ["numpy", "pandas", "scipy", "matplotlib", "seaborn", "scanpy"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
