@@ -22,7 +22,7 @@ def _combine_qc_metrics(adatas, labels):
 
     return pandas.concat(metrics_list, ignore_index=True)
 
-def plot_total_counts_histogram(adata, labels=None, max_quantile=0.99):
+def plot_total_counts_histogram(adata, labels=None, max_quantile=0.99, return_figure=False):
     if isinstance(adata, (list, tuple)):
         metrics_combined = _combine_qc_metrics(adata, labels)
         total_counts_pmax = numpy.quantile(metrics_combined["total_counts"], max_quantile)
@@ -48,7 +48,10 @@ def plot_total_counts_histogram(adata, labels=None, max_quantile=0.99):
         figure = pyplot.gcf()
         figure.set_size_inches(8, 4)
 
-def plot_n_genes_histogram(adata, labels=None, max_quantile=0.99, n_genes_cutoff=None):
+    if return_figure:
+        return figure
+
+def plot_n_genes_histogram(adata, labels=None, max_quantile=0.99, n_genes_cutoff=None, return_figure=False):
     if isinstance(adata, (list, tuple)):
         metrics_combined = _combine_qc_metrics(adata, labels)
         n_genes_pmax = numpy.quantile(metrics_combined["n_genes_by_counts"], max_quantile)
@@ -78,7 +81,10 @@ def plot_n_genes_histogram(adata, labels=None, max_quantile=0.99, n_genes_cutoff
         figure = pyplot.gcf()
         figure.set_size_inches(8, 4)
 
-def plot_mitochondrial_histogram(adata, labels=None, max_quantile=0.99, mitochondrial_cutoff=None):
+    if return_figure:
+        return figure
+
+def plot_mitochondrial_histogram(adata, labels=None, max_quantile=0.99, mitochondrial_cutoff=None, return_figure=False):
     if isinstance(adata, (list, tuple)):
         metrics_combined = _combine_qc_metrics(adata, labels)
         pct_counts_mitochondrial_pmax = numpy.quantile(metrics_combined["pct_counts_mitochondrial"], max_quantile)
@@ -108,7 +114,10 @@ def plot_mitochondrial_histogram(adata, labels=None, max_quantile=0.99, mitochon
         figure = pyplot.gcf()
         figure.set_size_inches(8, 4)
 
-def plot_total_counts_vs_n_genes_scatter(adata, labels=None, max_quantile=0.99):
+    if return_figure:
+        return figure
+
+def plot_total_counts_vs_n_genes_scatter(adata, labels=None, max_quantile=0.99, return_figure=False):
     if isinstance(adata, (list, tuple)):
         adatas = adata
         metrics_combined = _combine_qc_metrics(adatas, labels)
@@ -139,7 +148,11 @@ def plot_total_counts_vs_n_genes_scatter(adata, labels=None, max_quantile=0.99):
         axis.set_xlabel("Total counts")
         axis.set_ylabel("Number of genes by counts")
         axis.grid(True)
+        figure = axis.figure
         pyplot.show()
+
+    if return_figure:
+        return figure
 
 def qc_plots(adata, max_quantile=0.99, mitochondrial_cutoff=None, n_genes_cutoff=None):
     adata.var["mitochondrial"] = adata.var_names.str.startswith("mt-")
@@ -156,7 +169,7 @@ def qc_plots(adata, max_quantile=0.99, mitochondrial_cutoff=None, n_genes_cutoff
     plot_mitochondrial_histogram(adata, max_quantile=max_quantile, mitochondrial_cutoff=mitochondrial_cutoff)
     plot_total_counts_vs_n_genes_scatter(adata, max_quantile=max_quantile)
 
-def plot_total_counts_violin(adata, groupby="sample", max_quantile=0.99):
+def plot_total_counts_violin(adata, groupby="sample", max_quantile=0.99, return_figure=False):
     total_counts_pmax = numpy.quantile(adata.obs["total_counts"], max_quantile)
     total_counts_mask = adata.obs["total_counts"] < total_counts_pmax
 
@@ -172,7 +185,10 @@ def plot_total_counts_violin(adata, groupby="sample", max_quantile=0.99):
     axis.set_xlabel("Sample")
     matplotlib.pyplot.show()
 
-def plot_n_genes_violin(adata, groupby="sample", max_quantile=0.99, n_genes_cutoff=None):
+    if return_figure:
+        return figure
+
+def plot_n_genes_violin(adata, groupby="sample", max_quantile=0.99, n_genes_cutoff=None, return_figure=False):
     n_genes_pmax = numpy.quantile(adata.obs["n_genes_by_counts"], max_quantile)
     n_genes_mask = adata.obs["n_genes_by_counts"] < n_genes_pmax
 
@@ -190,7 +206,10 @@ def plot_n_genes_violin(adata, groupby="sample", max_quantile=0.99, n_genes_cuto
     axis.set_xlabel("Sample")
     matplotlib.pyplot.show()
 
-def plot_mitochondrial_violin(adata, groupby="sample", max_quantile=0.99, mitochondrial_cutoff=None):
+    if return_figure:
+        return figure
+
+def plot_mitochondrial_violin(adata, groupby="sample", max_quantile=0.99, mitochondrial_cutoff=None, return_figure=False):
     pct_counts_mitochondrial_pmax = numpy.quantile(adata.obs["pct_counts_mitochondrial"], max_quantile)
     mitochondrial_mask = adata.obs["pct_counts_mitochondrial"] < pct_counts_mitochondrial_pmax
 
@@ -208,7 +227,10 @@ def plot_mitochondrial_violin(adata, groupby="sample", max_quantile=0.99, mitoch
     axis.set_xlabel("Sample")
     matplotlib.pyplot.show()
 
-def plot_total_counts_vs_n_genes_scatter_grid(adata, groupby="sample", max_quantile=0.99):
+    if return_figure:
+        return figure
+
+def plot_total_counts_vs_n_genes_scatter_grid(adata, groupby="sample", max_quantile=0.99, return_figure=False):
     total_counts_pmax = numpy.quantile(adata.obs["total_counts"], max_quantile)
     total_counts_mask = adata.obs["total_counts"] < total_counts_pmax
     pct_counts_mitochondrial_pmax = numpy.quantile(adata.obs["pct_counts_mitochondrial"], max_quantile)
@@ -276,6 +298,9 @@ def plot_total_counts_vs_n_genes_scatter_grid(adata, groupby="sample", max_quant
 
     matplotlib.pyplot.show()
 
+    if return_figure:
+        return figure
+
 def qc_plots_sample(adata, groupby="sample", max_quantile=0.99, mitochondrial_cutoff=None, n_genes_cutoff=None):
     # flag mitochondrial genes
     adata.var["mitochondrial"] = adata.var_names.str.startswith("mt-")
@@ -304,7 +329,7 @@ def qc_plots_compare(adatas, labels, max_quantile=0.99, mitochondrial_cutoff=Non
     plot_total_counts_vs_n_genes_scatter(adatas, labels=labels, max_quantile=max_quantile)
 
 
-def compare_gene_counts(adatas, labels, gene_list, normalize=False, log_scale=False):
+def compare_gene_counts(adatas, labels, gene_list, normalize=False, log_scale=False, return_figure=False):
     # filter the gene list to ensure all genes exist in all datasets
     valid_genes = [gene for gene in gene_list if all(gene in adata.var_names for adata in adatas)]
 
@@ -345,8 +370,13 @@ def compare_gene_counts(adatas, labels, gene_list, normalize=False, log_scale=Fa
     
     matplotlib.pyplot.tight_layout()
     matplotlib.pyplot.show()
-def plot_stacked_proportions(adata, groupby, color, normalize=True, sort_groups=False, figsize=None):
+
+    if return_figure:
+        return figure
+
+def plot_stacked_proportions(adata, groupby, color, normalize=True, sort_groups=False, figsize=None, return_figure=False):
     # one horizontal bar per category in groupby, split by the categories in color
+    # Returns the proportions table, or (proportions, figure) with return_figure
     groups = adata.obs[groupby].astype("category").cat.remove_unused_categories()
     values = adata.obs[color].astype("category").cat.remove_unused_categories()
     counts = pandas.crosstab(groups, values)
@@ -394,9 +424,11 @@ def plot_stacked_proportions(adata, groupby, color, normalize=True, sort_groups=
     matplotlib.pyplot.tight_layout()
     matplotlib.pyplot.show()
 
+    if return_figure:
+        return proportions, figure
     return proportions
 
-def plot_embedding(adata, basis, color, ncols=2, panel_size=(5, 5), shuffle=True, seed=0, **kwargs):
+def plot_embedding(adata, basis, color, ncols=2, panel_size=(5, 5), shuffle=True, seed=0, return_figure=False, **kwargs):
     # scanpy.pl.embedding with one panel per key on a constrained layout, so legends are not clipped and do not overlap
     # With shuffle, cells are plotted in random order so no category is systematically drawn on top
     # (continuous keys are still sorted by value by scanpy unless sort_order=False is passed)
@@ -430,6 +462,9 @@ def plot_embedding(adata, basis, color, ncols=2, panel_size=(5, 5), shuffle=True
     for axis in axes.flat[len(keys):]:
         axis.set_visible(False)
     pyplot.show()
+
+    if return_figure:
+        return figure
 
 def plot_violin(adata, key, groupby, ax=None, ylabel=None, xlabel="", rotation=45, figsize=(5, 5), **kwargs):
     # Violin plot of an obs column or gene per group, drawn with seaborn instead of scanpy.pl.violin.
@@ -468,7 +503,7 @@ def plot_violin(adata, key, groupby, ax=None, ylabel=None, xlabel="", rotation=4
     return ax
 
 def plot_binned_gene_trends(adata, genes, positions, n_bins=10, x="fraction", layer=None, ncols=4, show_sem=True,
-                            panel_size=(4, 3), title=None, ylabel="Mean expression", panel_titles=None):
+                            panel_size=(4, 3), title=None, ylabel="Mean expression", panel_titles=None, return_figure=False):
     # Mean expression of each gene in bins of equal cell count along one or more positions (obs columns, e.g. PDS and
     # pseudotime), one panel per gene and one line per position.
     # genes: gene names or numeric obs columns (e.g. gene set scores)
@@ -538,3 +573,6 @@ def plot_binned_gene_trends(adata, genes, positions, n_bins=10, x="fraction", la
     if title is not None:
         figure.suptitle(title)
     pyplot.show()
+
+    if return_figure:
+        return figure
